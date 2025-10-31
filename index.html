@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PodMeet — Studio</title>
+
+<!-- PeerJS -->
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+:root{
+  --bg:#0f1724;
+  --glass:rgba(255,255,255,0.06);
+  --text:#f8fafc;
+  --accent:#22c55e;
+  --danger:#ef4444;
+  --off:rgba(255,255,255,0.25);
+  --border:rgba(255,255,255,0.15);
+}
+body{
+  margin:0;
+  font-family:"Inter","Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+header{
+  background:var(--glass);
+  backdrop-filter:blur(12px);
+  padding:12px 22px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+header .title{font-size:1.1em;font-weight:600;letter-spacing:.4px;}
+.device-selects{display:flex;align-items:center;gap:12px;}
+.device-group{display:flex;flex-direction:column;font-size:.8em;}
+.device-group label{opacity:.6;margin-bottom:2px;}
+select{
+  background:rgba(255,255,255,0.12);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:6px 8px;
+  font-size:.9em;
+  outline:none;
+  transition:background .2s;
+}
+select:hover{background:rgba(255,255,255,0.2);}
+select option{background:#0f1724;color:var(--text);}
+main{
+  flex:1;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  padding:10px;
+  transition:.3s ease;
+}
+video{
+  width:100%;
+  height:100%;
+  border-radius:10px;
+  background:black;
+  object-fit:cover;
+}
+.screen-mode main{grid-template-columns:280px 1fr;}
+.left-column{display:flex;flex-direction:column;gap:10px;}
+.left-column video{height:48%;}
+footer{
+  background:var(--glass);
+  backdrop-filter:blur(12px);
+  padding:12px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:18px;
+  border-top:1px solid var(--border);
+  position:relative;
+}
+footer button{
+  border:none;
+  border-radius:50%;
+  width:48px;
+  height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,0.08);
+  cursor:pointer;
+  transition:transform .2s,background .2s;
+  position:relative;
+}
+footer button:hover{transform:scale(1.08);background:rgba(255,255,255,0.18);}
+footer button svg{width:22px;height:22px;stroke:var(--text);}
+.active-btn svg{stroke:var(--accent);}
+.inactive-btn svg{stroke:var(--off);}
+.record{background:var(--accent);}
+.leave{background:var(--danger);}
+.inviteBtnCircle{background:var(--accent);}
+footer button:disabled{opacity:0.5;cursor:not-allowed;transform:none;background:rgba(255,255,255,0.05);}
+footer button::after{
+  content:attr(title);
+  position:absolute;
+  bottom:125%;
+  left:50%;
+  transform:translateX(-50%);
+  background:rgba(0,0,0,0.75);
+  color:#fff;
+  padding:4px 8px;
+  border-radius:4px;
+  font-size:.75em;
+  white-space:nowrap;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s;
+}
+footer button:hover::after{opacity:1;}
+#recordingStatus{
+  position:absolute;top:10px;right:10px;
+  background:rgba(0,0,0,0.6);
+  padding:4px 10px;border-radius:6px;
+  font-weight:600;color:var(--accent);display:none;
+}
+#toast{
+  position:fixed;bottom:25px;right:25px;
+  background:var(--accent);
+  color:white;padding:10px 16px;border-radius:6px;display:none;
+}
+.credit{opacity:.6;font-size:.9em;position:absolute;right:20px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">PodMeet Studio</div>
+  <div class="device-selects">
+    <div class="device-group">
+      <label for="cameraSelect">Camera</label>
+      <select id="cameraSelect"></select>
+    </div>
+    <div class="device-group">
+      <label for="micSelect">Microphone</label>
+      <select id="micSelect"></select>
+    </div>
+    <div class="device-group">
+      <label for="speakerSelect">Speaker</label>
+      <select id="speakerSelect"></select>
+    </div>
+  </div>
+</header>
+
+<main id="mainArea">
+  <video id="localVideo" autoplay playsinline muted></video>
+  <video id="remoteVideo" autoplay playsinline></video>
+</main>
+
+<footer>
+  <button id="inviteBtn" class="inviteBtnCircle" title="Start / Invite Meeting" onclick="handleInvite()">
+    <i data-lucide="rocket"></i>
+  </button>
+  <button id="micBtn" title="Toggle Microphone" onclick="toggleMic()">
+    <i data-lucide="mic"></i>
+  </button>
+  <button id="camBtn" title="Toggle Camera" onclick="toggleCam()">
+    <i data-lucide="video"></i>
+  </button>
+  <button id="screenBtn" title="Share / Stop Screen" onclick="toggleScreenShare()">
+    <i data-lucide="monitor"></i>
+  </button>
+  <button id="recordBtn" class="record" title="Start / Stop Recording" onclick="toggleRecording()">
+    <i data-lucide="circle-dot"></i>
+  </button>
+  <button class="leave" title="Leave Meeting" onclick="leaveMeeting()">
+    <i data-lucide="x"></i>
+  </button>
+  <div class="credit">by Divya Prakash</div>
+</footer>
+
+<div id="toast">Link copied!</div>
+<div id="recordingStatus">● Recording</div>
+
+<script>
+lucide.createIcons();
+
+const mainArea=document.getElementById("mainArea");
+const toast=document.getElementById("toast");
+const statusEl=document.getElementById("recordingStatus");
+const cameraSelect=document.getElementById("cameraSelect");
+const micSelect=document.getElementById("micSelect");
+const speakerSelect=document.getElementById("speakerSelect");
+const inviteBtn=document.getElementById("inviteBtn");
+const micBtn=document.getElementById("micBtn");
+const camBtn=document.getElementById("camBtn");
+const recordBtn=document.getElementById("recordBtn");
+
+let peer,call,conn,localStream,remoteStream,screenStream,screenCall;
+let micEnabled=true,camEnabled=true,isRecording=false,isSharing=false;
+let currentLink="",currentPeerId=null,meetingStarted=false;
+
+async function getDevices(){
+  const devices=await navigator.mediaDevices.enumerateDevices();
+  cameraSelect.innerHTML="";micSelect.innerHTML="";speakerSelect.innerHTML="";
+  devices.forEach(d=>{
+    if(d.kind==="videoinput")cameraSelect.innerHTML+=`<option value="${d.deviceId}">${d.label||"Camera"}</option>`;
+    if(d.kind==="audioinput")micSelect.innerHTML+=`<option value="${d.deviceId}">${d.label||"Mic"}</option>`;
+    if(d.kind==="audiooutput")speakerSelect.innerHTML+=`<option value="${d.deviceId}">${d.label||"Speaker"}</option>`;
+  });
+}
+
+async function initPeer(){
+  await getDevices();await startLocalStream();
+  const params=new URLSearchParams(window.location.search);
+  const roomId=params.get("room");
+  peer=new Peer();
+  peer.on("open",id=>{
+    if(!roomId){
+      currentLink=`${window.location.origin}?room=${id}`;
+      meetingStarted=true;
+      showToast("Meeting started! Click again to copy link.");
+    }else connectToRoom(roomId);
+  });
+  peer.on("connection",c=>{
+    conn=c;
+    conn.on("data",handleDataMessage);
+  });
+  peer.on("call",incoming=>{
+    if(!incoming.metadata||incoming.metadata.type==="camera"){
+      incoming.answer(localStream);
+      currentPeerId=incoming.peer;
+      conn=peer.connect(currentPeerId);
+      conn.on("data",handleDataMessage);
+      incoming.on("stream",stream=>{
+        remoteStream=stream;updateLayout(false);
+        const rv=document.getElementById("remoteVideo");
+        rv.srcObject=stream;setSpeakerOutput(rv);
+      });
+      call=incoming;
+    }
+    if(incoming.metadata&&incoming.metadata.type==="screen"){
+      incoming.answer();
+      incoming.on("stream",stream=>{
+        startScreenRecording(stream);showScreenLayout(stream);
+      });
+    }
+  });
+}
+
+async function startLocalStream(){
+  const videoSource=cameraSelect.value,audioSource=micSelect.value;
+  localStream=await navigator.mediaDevices.getUserMedia({
+    video: videoSource?{deviceId:{exact:videoSource}}:true,
+    audio: audioSource?{deviceId:{exact:audioSource}}:true
+  });
+  document.getElementById("localVideo").srcObject=localStream;
+  updateMicCamButtons();
+}
+cameraSelect.onchange=restartStream;
+micSelect.onchange=restartStream;
+speakerSelect.onchange=()=>setSpeakerOutput(document.getElementById("remoteVideo"));
+
+async function restartStream(){
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  await startLocalStream();
+  if(call&&currentPeerId){
+    call.close();
+    call=peer.call(currentPeerId,localStream,{metadata:{type:"camera"}});
+    call.on("stream",stream=>{
+      remoteStream=stream;
+      const rv=document.getElementById("remoteVideo");
+      rv.srcObject=stream;setSpeakerOutput(rv);
+    });
+  }
+}
+
+function handleInvite(){
+  if(!meetingStarted){inviteBtn.disabled=true;initPeer();setTimeout(()=>inviteBtn.disabled=false,1500);}
+  else copyInvite();
+}
+function connectToRoom(roomId){
+  call=peer.call(roomId,localStream,{metadata:{type:"camera"}});
+  conn=peer.connect(roomId);
+  conn.on("data",handleDataMessage);
+  currentPeerId=roomId;
+  call.on("stream",stream=>{
+    remoteStream=stream;updateLayout(false);
+    const rv=document.getElementById("remoteVideo");
+    rv.srcObject=stream;setSpeakerOutput(rv);
+  });
+}
+
+/* === Mic & Camera === */
+function toggleMic(){micEnabled=!micEnabled;localStream.getAudioTracks().forEach(t=>t.enabled=micEnabled);updateMicCamButtons();}
+function toggleCam(){camEnabled=!camEnabled;localStream.getVideoTracks().forEach(t=>t.enabled=camEnabled);updateMicCamButtons();}
+function updateMicCamButtons(){
+  micBtn.className=micEnabled?"active-btn":"inactive-btn";
+  camBtn.className=camEnabled?"active-btn":"inactive-btn";
+}
+
+/* === Screen Share === */
+async function toggleScreenShare(){isSharing?stopScreenShare():startScreenShare();}
+async function startScreenShare(){
+  try{
+    const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    screenStream=s;isSharing=true;
+    showScreenLayout(s);startScreenRecording(s);
+    if(currentPeerId){
+      screenCall=peer.call(currentPeerId,s,{metadata:{type:"screen"}});
+      sendData({type:"startScreen"});
+    }
+    s.getVideoTracks()[0].onended=()=>stopScreenShare();
+  }catch(e){console.error(e);}
+}
+function startScreenRecording(stream){
+  const rec=new MediaRecorder(stream);const arr=[];
+  rec.ondataavailable=e=>{if(e.data.size>0)arr.push(e.data)};
+  rec.onstop=()=>download(arr,"shared_screen");
+  rec.start();stream.recorder=rec;
+}
+function stopScreenShare(){
+  if(!screenStream)return;isSharing=false;
+  if(screenStream.recorder)screenStream.recorder.stop();
+  screenStream.getTracks().forEach(t=>t.stop());screenStream=null;
+  if(screenCall)screenCall.close();
+  sendData({type:"stopScreen"});
+  updateLayout(false);
+}
+
+/* === Layout === */
+function showScreenLayout(stream){
+  document.body.classList.add("screen-mode");
+  mainArea.innerHTML=`<div class="left-column">
+      <video id="localVideo" autoplay playsinline muted></video>
+      <video id="remoteVideo" autoplay playsinline></video>
+    </div><div class="screen-area"></div>`;
+  const sv=document.createElement("video");
+  sv.autoplay=true;sv.playsInline=true;sv.srcObject=stream;
+  sv.style.width="100%";sv.style.height="100%";sv.style.borderRadius="10px";
+  mainArea.querySelector(".screen-area").appendChild(sv);
+  document.getElementById("localVideo").srcObject=localStream;
+  const rv=document.getElementById("remoteVideo");rv.srcObject=remoteStream;setSpeakerOutput(rv);
+}
+function updateLayout(screenMode){
+  if(screenMode)document.body.classList.add("screen-mode");
+  else{
+    document.body.classList.remove("screen-mode");
+    mainArea.innerHTML=`<video id="localVideo" autoplay playsinline muted></video>
+                        <video id="remoteVideo" autoplay playsinline></video>`;
+    document.getElementById("localVideo").srcObject=localStream;
+    const rv=document.getElementById("remoteVideo");rv.srcObject=remoteStream;setSpeakerOutput(rv);
+  }
+}
+
+/* === Recording (Synced) === */
+let recorders=[];
+function toggleRecording(){
+  if(isRecording){stopRecording();sendData({type:"stopRecording"});}
+  else{startRecording();sendData({type:"startRecording"});}
+}
+function startRecording(){
+  recorders=[];[localStream,remoteStream,screenStream].forEach((s,i)=>{
+    if(!s)return;
+    const rec=new MediaRecorder(s);const arr=[];
+    rec.ondataavailable=e=>{if(e.data.size>0)arr.push(e.data)};
+    rec.onstop=()=>download(arr,["local","remote","screen"][i]);
+    rec.start();recorders.push(rec);
+  });
+  isRecording=true;
+  recordBtn.disabled=false;
+  statusEl.style.display="block";
+  showToast("Recording started");
+}
+function stopRecording(){
+  recorders.forEach(r=>r.state!=="inactive"&&r.stop());
+  isRecording=false;
+  statusEl.style.display="none";
+  showToast("Recording stopped");
+}
+
+/* === Data Sync for Recording & Screen === */
+function sendData(data){
+  if(conn&&conn.open){conn.send(data);}
+}
+function handleDataMessage(data){
+  if(data.type==="startRecording"){
+    if(!isRecording)startRecording();
+    recordBtn.disabled=true;
+  }
+  if(data.type==="stopRecording"){
+    if(isRecording)stopRecording();
+    recordBtn.disabled=false;
+  }
+  if(data.type==="startScreen"){
+    document.body.classList.add("screen-mode");
+  }
+  if(data.type==="stopScreen"){
+    updateLayout(false);
+  }
+}
+
+/* === Download helper === */
+function download(chunks,name){
+  if(!chunks.length)return;
+  const blob=new Blob(chunks,{type:"video/webm"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.style.display="none";
+  a.href=url;
+  a.download=`${name}_${new Date().toISOString().replace(/[:.]/g,'-')}.webm`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},100);
+}
+
+/* === Others === */
+function leaveMeeting(){
+  if(call)call.close();if(screenCall)screenCall.close();
+  [localStream,remoteStream,screenStream].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));
+  location.href=window.location.origin;
+}
+function copyInvite(){if(!currentLink)return showToast("Creating meeting...");navigator.clipboard.writeText(currentLink);showToast("Link copied!");}
+function showToast(m){toast.textContent=m;toast.style.display="block";setTimeout(()=>toast.style.display="none",2000);}
+async function setSpeakerOutput(videoEl){
+  const id=speakerSelect.value;if(!videoEl.setSinkId)return;
+  try{await videoEl.setSinkId(id);}catch(e){console.warn("Speaker select not supported:",e);}
+}
+navigator.mediaDevices.ondevicechange=()=>getDevices();
+</script>
+</body>
+</html>
